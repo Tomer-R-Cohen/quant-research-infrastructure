@@ -83,4 +83,4 @@ Thumbs.db
 .cache/clangd/
 
 # libraries
-SDL3/
+data/
