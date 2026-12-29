@@ -3,7 +3,7 @@
 
 using namespace std;
 
-void order_book::book_feed(uint8_t type, uint16_t locate, const vector<uint64_t> &payload) {
+void OrderBook::book_feed(uint8_t type, uint16_t locate, const vector<uint64_t> &payload) {
 	switch (type) {
 	case 'A':
 	case 'F':
@@ -32,8 +32,8 @@ void order_book::book_feed(uint8_t type, uint16_t locate, const vector<uint64_t>
 	}
 }
 
-vector<reference_wrapper<const order_book::Security>>
-order_book::get_feed(const vector<uint16_t> &stocks) const {
+vector<reference_wrapper<const Security>>
+OrderBook::get_feed(const vector<uint16_t> &stocks) const {
 	vector<reference_wrapper<const Security>> feed;
 
 	if (stocks.empty()) {
@@ -52,8 +52,8 @@ order_book::get_feed(const vector<uint16_t> &stocks) const {
 }
 
 // Add Order
-void order_book::order_add(uint16_t locate, uint64_t reference, uint8_t indicator, uint32_t shares,
-						   uint32_t price, uint32_t /*attribution*/) {
+void OrderBook::order_add(uint16_t locate, uint64_t reference, uint8_t indicator, uint32_t shares,
+						  uint32_t price, uint32_t /*attribution*/) {
 	Order order{locate, indicator, price, shares};
 
 	auto &security = securities[locate];
@@ -72,8 +72,8 @@ void order_book::order_add(uint16_t locate, uint64_t reference, uint8_t indicato
 }
 
 // Order Executed
-void order_book::order_executed(uint16_t locate, uint64_t reference, uint32_t shares,
-								uint32_t /*price*/) {
+void OrderBook::order_executed(uint16_t locate, uint64_t reference, uint32_t shares,
+							   uint32_t /*price*/) {
 	auto &order = orders.at(reference);
 	auto &security = securities[locate];
 
@@ -97,7 +97,7 @@ void order_book::order_executed(uint16_t locate, uint64_t reference, uint32_t sh
 }
 
 // Order Cancel
-void order_book::order_cancel(uint16_t locate, uint64_t reference, uint32_t canceled_shares) {
+void OrderBook::order_cancel(uint16_t locate, uint64_t reference, uint32_t canceled_shares) {
 	auto &order = orders.at(reference);
 	auto &security = securities[locate];
 
@@ -121,7 +121,7 @@ void order_book::order_cancel(uint16_t locate, uint64_t reference, uint32_t canc
 }
 
 // Order Delete
-void order_book::order_delete(uint16_t locate, uint64_t reference) {
+void OrderBook::order_delete(uint16_t locate, uint64_t reference) {
 	auto &order = orders.at(reference);
 	auto &security = securities[locate];
 
@@ -141,8 +141,8 @@ void order_book::order_delete(uint16_t locate, uint64_t reference) {
 }
 
 // Order Replace
-void order_book::order_replace(uint16_t locate, uint64_t old_ref, uint64_t new_ref, uint32_t shares,
-							   uint32_t price) {
+void OrderBook::order_replace(uint16_t locate, uint64_t old_ref, uint64_t new_ref, uint32_t shares,
+							  uint32_t price) {
 	auto order = orders.at(old_ref);
 
 	order_delete(order.locate, old_ref);
@@ -150,7 +150,7 @@ void order_book::order_replace(uint16_t locate, uint64_t old_ref, uint64_t new_r
 }
 
 // Insert price level
-void order_book::insert_price(uint32_t price, uint32_t shares, vector<PriceLevel> &book) {
+void OrderBook::insert_price(uint32_t price, uint32_t shares, vector<PriceLevel> &book) {
 	if (book.empty()) {
 		book.push_back({price, shares});
 		return;
@@ -181,7 +181,7 @@ void order_book::insert_price(uint32_t price, uint32_t shares, vector<PriceLevel
 }
 
 // Remove price level
-void order_book::remove_price(uint32_t price, uint32_t shares, vector<PriceLevel> &book) {
+void OrderBook::remove_price(uint32_t price, uint32_t shares, vector<PriceLevel> &book) {
 	size_t left{}, middle{}, right = book.size() - 1;
 
 	while (left < right) {

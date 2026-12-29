@@ -14,7 +14,7 @@ int main() {
 	}
 
 	TotalView_ITCH_Decoder decoder;
-	auto book = std::make_unique<order_book>();
+	auto book = std::make_unique<OrderBook>();
 
 	auto start = std::chrono::steady_clock::now();
 
