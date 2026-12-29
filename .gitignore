@@ -67,9 +67,6 @@ vcpkg_installed/
 Testing/
 .cache/
 
-# compile
-.vscode
-.clangd
 
 # Operating system files
 .DS_Store

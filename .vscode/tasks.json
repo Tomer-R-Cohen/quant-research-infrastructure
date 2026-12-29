@@ -1,0 +1,27 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Build C++",
+      "type": "shell",
+      "command": "clang++",
+      "args": [
+        "-std=c++20",
+        "-Wall",
+        "-Wextra",
+        "-g",
+        "-O3",
+        "${workspaceFolder}/main.cpp",
+        "${workspaceFolder}/itch_decoder.cpp",
+        "${workspaceFolder}/order_book.cpp",
+        "-o",
+        "${workspaceFolder}/mini_quant.exe"
+      ],
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "problemMatcher": ["$gcc"]
+    }
+  ]
+}
