@@ -3,11 +3,12 @@
 #include <iostream>
 
 int main() {
-	MarketReply replay;
+	std::cerr << "Entered main\n";
+	auto replay = std::make_unique<MarketReplay>();
 
 	auto start = std::chrono::steady_clock::now();
 
-	replay.replay_feed("data/07302019.NASDAQ_ITCH50");
+	replay->replay_feed("data/07302019.NASDAQ_ITCH50");
 
 	auto end = std::chrono::steady_clock::now();
 
@@ -19,32 +20,17 @@ int main() {
 
 	start = std::chrono::steady_clock::now();
 
-	auto book = replay.get_state(timestamp, {});
+	replay->seek_state(timestamp, {});
+	auto state = replay->get_state();
 
 	end = std::chrono::steady_clock::now();
 
 	std::cout << "State retrieval: " << std::chrono::duration<double>(end - start).count()
 			  << " seconds\n";
 
-	auto feed = book->get_feed();
+	auto feed = state.book.get_feed();
 
 	std::cout << "Active securities: " << feed.size() << '\n';
-
-	for (size_t j = 0; j < feed.size() && j < 5; j++) {
-		const auto &security = feed[j].get();
-
-		std::cout << "\nSecurity " << j << '\n';
-
-		std::cout << "BIDS:\n";
-		for (auto it = security.bidBook.rbegin(); it != security.bidBook.rend(); ++it) {
-			std::cout << it->price / 10000.0 << " | " << it->shares << '\n';
-		}
-
-		std::cout << "ASKS:\n";
-		for (const auto &level : security.askBook) {
-			std::cout << level.price / 10000.0 << " | " << level.shares << '\n';
-		}
-	}
 
 	return 0;
 }

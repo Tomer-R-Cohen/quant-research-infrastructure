@@ -1,7 +1,6 @@
 #pragma once
 
 #include "market_entities.hpp"
-#include <array>
 #include <cstdint>
 #include <functional>
 #include <unordered_map>
@@ -9,7 +8,7 @@
 
 class OrderBook {
   private:
-	std::array<Security, 65536> securities{};
+	std::vector<Security> securities = std::vector<Security>(65536);
 	std::unordered_map<uint64_t, Order> orders{};
 
 	void order_add(uint16_t locate, uint64_t reference, uint8_t indicator, uint32_t shares,

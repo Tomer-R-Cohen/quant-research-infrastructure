@@ -5,8 +5,8 @@
 #include <fstream>
 #include <vector>
 
-class TotalView_ITCH_Decoder {
-	private:
+class ItchDecoder {
+  private:
 	uint16_t payload_length{};
 	uint8_t type{};
 	uint16_t stock_locate{}, tracking_num{};
@@ -18,7 +18,7 @@ class TotalView_ITCH_Decoder {
 
 	std::vector<uint64_t> decode_payload(uint8_t format, uint16_t length);
 
-	public:
+  public:
 	std::vector<uint64_t> decode_BinaryFILE(std::ifstream &file);
 
 	uint8_t get_type() const;

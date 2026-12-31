@@ -3,7 +3,7 @@
 #include <stdexcept>
 
 // Read and decode a single ITCH message
-std::vector<uint64_t> TotalView_ITCH_Decoder::decode_BinaryFILE(std::ifstream &file) {
+std::vector<uint64_t> ItchDecoder::decode_BinaryFILE(std::ifstream &file) {
 	char temp;
 
 	payload_length = 0;
@@ -34,14 +34,14 @@ std::vector<uint64_t> TotalView_ITCH_Decoder::decode_BinaryFILE(std::ifstream &f
 }
 
 // Getters
-uint8_t TotalView_ITCH_Decoder::get_type() const { return type; }
+uint8_t ItchDecoder::get_type() const { return type; }
 
-uint16_t TotalView_ITCH_Decoder::get_stock_locate() const { return stock_locate; }
+uint16_t ItchDecoder::get_stock_locate() const { return stock_locate; }
 
-uint64_t TotalView_ITCH_Decoder::get_timestamp() const { return timestamp; }
+uint64_t ItchDecoder::get_timestamp() const { return timestamp; }
 
 // Decode big-endian integer
-uint64_t TotalView_ITCH_Decoder::read_integer(uint16_t length) {
+uint64_t ItchDecoder::read_integer(uint16_t length) {
 	uint64_t final{};
 
 	for (uint16_t i{}; i < length; i++) {
@@ -53,7 +53,7 @@ uint64_t TotalView_ITCH_Decoder::read_integer(uint16_t length) {
 }
 
 // Decode individual payload fields
-std::vector<uint64_t> TotalView_ITCH_Decoder::decode_payload(uint8_t format, uint16_t length) {
+std::vector<uint64_t> ItchDecoder::decode_payload(uint8_t format, uint16_t length) {
 	std::vector<uint64_t> fields{};
 	uint64_t partition = itch::partitions.at(format);
 
