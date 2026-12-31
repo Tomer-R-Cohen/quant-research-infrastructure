@@ -1,11 +1,12 @@
 #include "order_book.hpp"
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <string>
 
 using namespace std;
 
-void OrderBook::book_feed(uint8_t type, uint16_t locate, const vector<uint64_t> &payload) {
+void OrderBook::book_feed(uint8_t type, uint16_t locate, const array<uint64_t, 18> &payload) {
 	switch (type) {
 	case 'A':
 	case 'F':

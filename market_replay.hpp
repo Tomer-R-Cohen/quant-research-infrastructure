@@ -40,9 +40,9 @@ class MarketReplay {
   public:
 	~MarketReplay();
 
-	void replay_feed(const std::string &path);
+	void replay_feed(const std::string &path, std::vector<std::string> securities = {});
 
-	void seek_state(uint64_t timestamp, std::vector<std::string> /*securities*/);
+	void seek_state(uint64_t timestamp, std::vector<std::string> securities = {});
 
 	void playback(double speed = 1.0);
 
@@ -54,5 +54,5 @@ class MarketReplay {
 
 	void next();
 
-	CurrentState get_state(std::vector<std::string> = {} /*securities*/);
+	CurrentState get_state(std::vector<std::string> securities = {});
 };

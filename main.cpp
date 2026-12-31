@@ -3,28 +3,61 @@
 #include "order_book.hpp"
 #include <chrono>
 #include <cstddef>
+#include <cstdio>
 #include <fstream>
 #include <iostream>
 
 int main() {
 	std::cerr << "Entered main\n";
-	OrderBook book;
 	ItchDecoder decoder;
 
 	auto file = std::ifstream("data/07302019.NASDAQ_ITCH50", std::ios::binary);
-	size_t i = 0;
 
-	std::cerr << "Decoding file: \n";
-	while (i < 1000) {
-		auto payload = decoder.decode_BinaryFILE(file);
-		book.book_feed(decoder.get_type(), decoder.get_stock_locate(), payload);
-		i++;
+	auto start = std::chrono::steady_clock::now();
+
+	size_t i = 0;
+	try {
+		while (file.peek() != EOF) {
+			decoder.decode_BinaryFILE(file);
+			i++;
+		}
+	} catch (const std::runtime_error &e) {
+		if (file.eof() && !file.bad()) {
+			std::cerr << "Warning: Truncated final message\n";
+		} else {
+			throw;
+		}
 	}
-	std::cerr << "Printing symbols\n";
-	for (const auto &[key, value] : book.locate_to_symbol) {
-		std::cout << key << ": " << value << '\n';
-	}
+
+	std::cout << "Decoded messages: " << i << '\n';
+
+	auto end = std::chrono::steady_clock::now();
+
+	auto total = std::chrono::duration<double>(end - start).count();
+
+	std::cout << "Decoding time: " << total << " seconds\n";
+	std::cout << "msg/s: " << static_cast<double>(i) / total << '\n';
 }
+
+// int main() {
+// 	std::cerr << "Entered main\n";
+// 	OrderBook book;
+// 	ItchDecoder decoder;
+
+// 	auto file = std::ifstream("data/07302019.NASDAQ_ITCH50", std::ios::binary);
+// 	size_t i = 0;
+
+// 	std::cerr << "Decoding file: \n";
+// 	while (i < 1000) {
+// 		auto decoded = decoder.decode_BinaryFILE(file);
+// 		book.book_feed(decoded.type, decoded.stock_locate, decoded.payload);
+// 		i++;
+// 	}
+// 	std::cerr << "Printing symbols\n";
+// 	for (const auto &[key, value] : book.locate_to_symbol) {
+// 		std::cout << key << ": " << value << '\n';
+// 	}
+// }
 
 // int main() {
 // 	std::cerr << "Entered main\n";

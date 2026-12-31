@@ -31,7 +31,7 @@ class OrderBook {
 	void add_symbol(uint16_t locate, uint64_t security);
 
   public:
-	void book_feed(uint8_t type, uint16_t locate, const std::vector<uint64_t> &payload);
+	void book_feed(uint8_t type, uint16_t locate, const std::array<uint64_t, 18> &payload);
 
 	std::unordered_map<uint16_t, std::string> locate_to_symbol;
 

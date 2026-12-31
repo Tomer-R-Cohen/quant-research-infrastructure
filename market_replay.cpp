@@ -20,7 +20,7 @@ using namespace chrono;
 // change speeds of streaming, focus on individual or a set of stocks.
 
 // Inital checkpoints loading
-void MarketReplay::replay_feed(const std::string &path) {
+void MarketReplay::replay_feed(const std::string &path, std::vector<std::string> /*securities*/) {
 	// handle the file
 	file.close();
 	file.clear();
@@ -36,11 +36,11 @@ void MarketReplay::replay_feed(const std::string &path) {
 		try {
 			// decode and update book
 			auto payload = decoder.decode_BinaryFILE(file);
-			book->book_feed(decoder.get_type(), decoder.get_stock_locate(), payload);
+			book->book_feed(payload.type, payload.stock_locate, payload.payload);
 
 			// save state every 10 million messages
 			if (i % 10000000 == 0) {
-				checkpoints.emplace_back(*book, decoder.get_timestamp(), file.tellg());
+				checkpoints.emplace_back(*book, payload.timestamp, file.tellg());
 			}
 			i++;
 
@@ -80,12 +80,12 @@ void MarketReplay::seek_state(uint64_t timestamp, vector<string> /*securities*/)
 		auto prev_offset = file.tellg();
 		auto payload = decoder.decode_BinaryFILE(file);
 
-		if (decoder.get_timestamp() > timestamp) {
+		if (payload.timestamp > timestamp) {
 			file.seekg(prev_offset);
 			break;
 		}
 
-		closest.book_feed(decoder.get_type(), decoder.get_stock_locate(), payload);
+		closest.book_feed(payload.type, payload.stock_locate, payload.payload);
 	}
 
 	current_state.book = std::move(closest);
@@ -104,8 +104,8 @@ void MarketReplay::next() {
 
 	// decode and update current book and timestamp
 	auto payload = decoder.decode_BinaryFILE(file);
-	current_state.book.book_feed(decoder.get_type(), decoder.get_stock_locate(), payload);
-	current_state.timestamp = decoder.get_timestamp();
+	current_state.book.book_feed(payload.type, payload.stock_locate, payload.payload);
+	current_state.timestamp = payload.timestamp;
 }
 
 // Main thread for the market replay
@@ -120,7 +120,7 @@ void MarketReplay::playback(double speed) {
 			return;
 
 		auto payload = decoder.decode_BinaryFILE(file);
-		auto payload_time = nanoseconds(decoder.get_timestamp());
+		auto payload_time = nanoseconds(payload.timestamp);
 		auto wait_time = payload_time - initial_timestamp;
 
 		// Wait until the message is due, unless interrupted
@@ -140,9 +140,9 @@ void MarketReplay::playback(double speed) {
 			begin += steady_clock::now() - pause_begin;
 		}
 
-		current_state.book.book_feed(decoder.get_type(), decoder.get_stock_locate(), payload);
+		current_state.book.book_feed(payload.type, payload.stock_locate, payload.payload);
 
-		current_state.timestamp = decoder.get_timestamp();
+		current_state.timestamp = payload.timestamp;
 	}
 }
 
