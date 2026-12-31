@@ -1,5 +1,7 @@
 #include "order_book.hpp"
 #include <cstddef>
+#include <cstdint>
+#include <string>
 
 using namespace std;
 
@@ -25,6 +27,10 @@ void OrderBook::book_feed(uint8_t type, uint16_t locate, const vector<uint64_t> 
 
 	case 'U':
 		order_replace(locate, payload[0], payload[1], payload[2], payload[3]);
+		break;
+
+	case 'R':
+		add_symbol(locate, payload[0]);
 		break;
 
 	default:
@@ -199,4 +205,21 @@ void OrderBook::remove_price(uint32_t price, uint32_t shares, vector<PriceLevel>
 	if (book[left].shares == 0) {
 		book.erase(book.begin() + left);
 	}
+}
+
+// Add symbol to map
+void OrderBook::add_symbol(uint16_t locate, uint64_t security) {
+	std::string symbol;
+	uint16_t temp{};
+
+	// convert decoded int to string
+	for (size_t i = 0; i < sizeof(security); i++) {
+		temp = (security & 0xFFFF000000000000ULL) >> 56;
+		if (temp != ' ') {
+			symbol += temp;
+		}
+		security <<= 8;
+	}
+	if (!locate_to_symbol.contains(locate))
+		locate_to_symbol.insert({locate, symbol});
 }

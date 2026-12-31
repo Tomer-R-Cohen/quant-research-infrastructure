@@ -3,6 +3,7 @@
 #include "market_entities.hpp"
 #include <cstdint>
 #include <functional>
+#include <string>
 #include <unordered_map>
 #include <vector>
 
@@ -27,8 +28,12 @@ class OrderBook {
 
 	void remove_price(uint32_t price, uint32_t shares, std::vector<PriceLevel> &book);
 
+	void add_symbol(uint16_t locate, uint64_t security);
+
   public:
 	void book_feed(uint8_t type, uint16_t locate, const std::vector<uint64_t> &payload);
+
+	std::unordered_map<uint16_t, std::string> locate_to_symbol;
 
 	std::vector<std::reference_wrapper<const Security>>
 	get_feed(const std::vector<uint16_t> &stocks = {}) const;
