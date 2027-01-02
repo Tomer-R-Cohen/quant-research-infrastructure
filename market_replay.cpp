@@ -6,22 +6,19 @@
 #include <cstdint>
 #include <exception>
 #include <iostream>
+#include <memory>
 #include <mutex>
 #include <stdexcept>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 using namespace std;
 using namespace chrono;
 
-// Market replay is a tool that recieves a nasdaq binary file for a trading day and
-// provides a convinent way to replay it as the user wishes for, skip to any timestamp,
-// change speeds of streaming, focus on individual or a set of stocks.
-
-// Inital checkpoints loading
-void MarketReplay::replay_feed(const std::string &path, std::vector<std::string> /*securities*/) {
-	// handle the file
+// Load the recording and generate checkpoints for the selected securities
+void MarketReplay::replay_feed(const std::string &path, std::vector<std::string> securities) {
 	file.close();
 	file.clear();
 	checkpoints.clear();
@@ -29,16 +26,17 @@ void MarketReplay::replay_feed(const std::string &path, std::vector<std::string>
 	if (!file.is_open())
 		throw runtime_error("Failed to open file.");
 
+	selected_symbols = std::move(securities);
+
 	auto book = std::make_unique<OrderBook>();
 	size_t i = 0;
 
 	while (file.peek() != std::char_traits<char>::eof()) {
 		try {
-			// decode and update book
-			auto payload = decoder.decode_BinaryFILE(file);
-			book->book_feed(payload.type, payload.stock_locate, payload.payload);
+			const auto &payload = decoder.decode_BinaryFILE(file);
+			book->book_feed(payload.type, payload.stock_locate, payload.payload, selected_symbols);
 
-			// save state every 10 million messages
+			// Save state every 10 million messages.
 			if (i % 10000000 == 0) {
 				checkpoints.emplace_back(*book, payload.timestamp, file.tellg());
 			}
@@ -50,7 +48,7 @@ void MarketReplay::replay_feed(const std::string &path, std::vector<std::string>
 			break;
 		}
 	}
-	// init default state to first checkpoint
+
 	if (checkpoints.empty())
 		throw runtime_error("Couldn't load checkpoints");
 
@@ -60,7 +58,7 @@ void MarketReplay::replay_feed(const std::string &path, std::vector<std::string>
 	file.seekg(checkpoints[0].offset);
 }
 
-// find closest timestamp and decode until reaching the required time
+// Restore the closest checkpoint and replay up to the requested timestamp
 void MarketReplay::seek_state(uint64_t timestamp, vector<string> /*securities*/) {
 	if (checkpoints.empty() || timestamp < checkpoints.front().timestamp)
 		throw out_of_range("Timestamp out of range");
@@ -78,37 +76,37 @@ void MarketReplay::seek_state(uint64_t timestamp, vector<string> /*securities*/)
 
 	while (file.peek() != char_traits<char>::eof()) {
 		auto prev_offset = file.tellg();
-		auto payload = decoder.decode_BinaryFILE(file);
+		const auto &payload = decoder.decode_BinaryFILE(file);
 
 		if (payload.timestamp > timestamp) {
 			file.seekg(prev_offset);
 			break;
 		}
 
-		closest.book_feed(payload.type, payload.stock_locate, payload.payload);
+		closest.book_feed(payload.type, payload.stock_locate, payload.payload, selected_symbols);
 	}
 
 	current_state.book = std::move(closest);
 	current_state.timestamp = timestamp;
 }
 
-// Get current state of market
 CurrentState MarketReplay::get_state(std::vector<std::string> /*securities*/) {
 	return current_state;
 }
 
-// Advance state by one payload
+// Advance by one message
 void MarketReplay::next() {
 	if (file.peek() == char_traits<char>::eof())
-		throw runtime_error("Cannot advance to the next message. ");
+		throw runtime_error("Cannot advance to the next message.");
 
-	// decode and update current book and timestamp
-	auto payload = decoder.decode_BinaryFILE(file);
-	current_state.book.book_feed(payload.type, payload.stock_locate, payload.payload);
+	const auto &payload = decoder.decode_BinaryFILE(file);
+	current_state.book.book_feed(payload.type, payload.stock_locate, payload.payload,
+								 selected_symbols);
 	current_state.timestamp = payload.timestamp;
+	notify_subscribers(payload.stock_locate);
 }
 
-// Main thread for the market replay
+// Playback worker thread
 void MarketReplay::playback(double speed) {
 	auto begin = steady_clock::now();
 	const auto initial_timestamp = nanoseconds(current_state.timestamp);
@@ -123,30 +121,27 @@ void MarketReplay::playback(double speed) {
 		auto payload_time = nanoseconds(payload.timestamp);
 		auto wait_time = payload_time - initial_timestamp;
 
-		// Wait until the message is due, unless interrupted
 		while (playback_cv.wait_until(lock, begin + wait_time / speed,
 									  [this]() { return is_paused || stop_requested; })) {
 			if (stop_requested)
 				return;
 
 			auto pause_begin = steady_clock::now();
-
 			playback_cv.wait(lock, [this]() { return !is_paused || stop_requested; });
 
 			if (stop_requested)
 				return;
 
-			// Compensate for time spent paused
 			begin += steady_clock::now() - pause_begin;
 		}
 
-		current_state.book.book_feed(payload.type, payload.stock_locate, payload.payload);
-
+		current_state.book.book_feed(payload.type, payload.stock_locate, payload.payload,
+									 selected_symbols);
 		current_state.timestamp = payload.timestamp;
+		notify_subscribers(payload.stock_locate);
 	}
 }
 
-// Continues the live feed from the current point of time
 void MarketReplay::play(double speed) {
 	if (speed <= 0)
 		throw invalid_argument("Playback speed must be positive");
@@ -162,7 +157,6 @@ void MarketReplay::play(double speed) {
 	playback_cv.notify_one();
 }
 
-// Stops the live feed from the current point of time
 void MarketReplay::pause() {
 	{
 		lock_guard<mutex> lock(playback_mutex);
@@ -170,6 +164,23 @@ void MarketReplay::pause() {
 	}
 
 	playback_cv.notify_one();
+}
+
+void MarketReplay::subscribe(uint16_t locate, Callback callback) {
+	subscribers[locate].push_back(std::move(callback));
+}
+
+void MarketReplay::notify_subscribers(uint16_t locate) {
+	auto it = subscribers.find(locate);
+
+	if (it == subscribers.end())
+		return;
+
+	const auto &security = current_state.book.get_security(locate);
+
+	for (const auto &callback : it->second) {
+		callback(security);
+	}
 }
 
 MarketReplay::~MarketReplay() {

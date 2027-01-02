@@ -1,11 +1,14 @@
 #pragma once
 
 #include "market_entities.hpp"
+#include <bitset>
 #include <cstdint>
 #include <functional>
 #include <string>
 #include <unordered_map>
 #include <vector>
+
+using namespace std;
 
 class OrderBook {
   private:
@@ -31,10 +34,15 @@ class OrderBook {
 	void add_symbol(uint16_t locate, uint64_t security);
 
   public:
-	void book_feed(uint8_t type, uint16_t locate, const std::array<uint64_t, 18> &payload);
+	void book_feed(uint8_t type, uint16_t locate, const std::array<uint64_t, 18> &payload,
+				   const std::vector<std::string> &symbols);
 
-	std::unordered_map<uint16_t, std::string> locate_to_symbol;
+	unordered_map<uint16_t, string> locate_to_symbol;
+	unordered_map<string, uint16_t> symbol_to_locate;
+	bitset<65536> selected_locates;
 
 	std::vector<std::reference_wrapper<const Security>>
 	get_feed(const std::vector<uint16_t> &stocks = {}) const;
+	const Security &get_security(uint16_t locate) const;
+	uint16_t get_locate(const std::string &symbol) const;
 };

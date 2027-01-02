@@ -1,12 +1,30 @@
 #include "order_book.hpp"
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <vector>
 
 using namespace std;
 
-void OrderBook::book_feed(uint8_t type, uint16_t locate, const array<uint64_t, 18> &payload) {
+// Register symbols and process orders for the selected securities.
+void OrderBook::book_feed(uint8_t type, uint16_t locate, const array<uint64_t, 18> &payload,
+						  const vector<string> &symbols) {
+	if (type == 'R') {
+		add_symbol(locate, payload[0]);
+
+		const auto &symbol = locate_to_symbol.at(locate);
+		if (find(symbols.begin(), symbols.end(), symbol) != symbols.end())
+			selected_locates.set(locate);
+
+		return;
+	}
+
+	// An empty selection means process the entire market.
+	if (!symbols.empty() && !selected_locates.test(locate))
+		return;
+
 	switch (type) {
 	case 'A':
 	case 'F':
@@ -28,10 +46,6 @@ void OrderBook::book_feed(uint8_t type, uint16_t locate, const array<uint64_t, 1
 
 	case 'U':
 		order_replace(locate, payload[0], payload[1], payload[2], payload[3]);
-		break;
-
-	case 'R':
-		add_symbol(locate, payload[0]);
 		break;
 
 	default:
@@ -56,6 +70,12 @@ OrderBook::get_feed(const vector<uint16_t> &stocks) const {
 	}
 
 	return feed;
+}
+
+const Security &OrderBook::get_security(uint16_t locate) const { return securities[locate]; }
+
+uint16_t OrderBook::get_locate(const std::string &symbol) const {
+	return symbol_to_locate.at(symbol);
 }
 
 // Add Order
@@ -85,11 +105,9 @@ void OrderBook::order_executed(uint16_t locate, uint64_t reference, uint32_t sha
 	auto &security = securities[locate];
 
 	auto &book = order.type == 'B' ? security.bidBook : security.askBook;
-
 	auto &levels = order.type == 'B' ? security.bids : security.asks;
 
 	remove_price(order.price, shares, book);
-
 	levels.at(order.price) -= shares;
 
 	if (levels.at(order.price) == 0) {
@@ -109,11 +127,9 @@ void OrderBook::order_cancel(uint16_t locate, uint64_t reference, uint32_t cance
 	auto &security = securities[locate];
 
 	auto &book = order.type == 'B' ? security.bidBook : security.askBook;
-
 	auto &levels = order.type == 'B' ? security.bids : security.asks;
 
 	remove_price(order.price, canceled_shares, book);
-
 	levels.at(order.price) -= canceled_shares;
 
 	if (levels.at(order.price) == 0) {
@@ -133,11 +149,9 @@ void OrderBook::order_delete(uint16_t locate, uint64_t reference) {
 	auto &security = securities[locate];
 
 	auto &book = order.type == 'B' ? security.bidBook : security.askBook;
-
 	auto &levels = order.type == 'B' ? security.bids : security.asks;
 
 	remove_price(order.price, order.remaining_shares, book);
-
 	levels.at(order.price) -= order.remaining_shares;
 
 	if (levels.at(order.price) == 0) {
@@ -208,19 +222,18 @@ void OrderBook::remove_price(uint32_t price, uint32_t shares, vector<PriceLevel>
 	}
 }
 
-// Add symbol to map
+// Convert the packed ASCII symbol and register both lookup directions.
 void OrderBook::add_symbol(uint16_t locate, uint64_t security) {
 	std::string symbol;
-	uint16_t temp{};
 
-	// convert decoded int to string
 	for (size_t i = 0; i < sizeof(security); i++) {
-		temp = (security & 0xFFFF000000000000ULL) >> 56;
+		const auto temp = static_cast<char>((security & 0xFF00000000000000ULL) >> 56);
 		if (temp != ' ') {
 			symbol += temp;
 		}
 		security <<= 8;
 	}
-	if (!locate_to_symbol.contains(locate))
-		locate_to_symbol.insert({locate, symbol});
+
+	locate_to_symbol.emplace(locate, symbol);
+	symbol_to_locate.emplace(symbol, locate);
 }
