@@ -15,6 +15,7 @@
         "${workspaceFolder}/itch_decoder.cpp",
         "${workspaceFolder}/order_book.cpp",
         "${workspaceFolder}/market_replay.cpp",
+        "${workspaceFolder}/portfolio.cpp",
         "-o",
         "${workspaceFolder}/mini_quant.exe"
       ],

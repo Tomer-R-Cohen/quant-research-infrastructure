@@ -1,13 +1,94 @@
 #include "market_replay.hpp"
+#include "portfolio.hpp"
 #include <cassert>
 #include <chrono>
 #include <iostream>
 #include <memory>
+#include <stdexcept>
 
 using namespace std;
 using namespace chrono;
 
+void test_portfolio() {
+	Portfolio portfolio;
+	constexpr uint64_t scale = 10000;
+
+	// TEST 1: Initial state
+	assert(portfolio.get_capital() == 0);
+	assert(portfolio.get_shares("AAPL") == 0);
+
+	// TEST 2: Capital management
+	portfolio.add_capital(1000 * scale);
+	portfolio.remove_capital(100 * scale);
+
+	assert(portfolio.get_capital() == 900 * scale);
+
+	// TEST 3: Buying securities
+	portfolio.buy("AAPL", 5, 100 * scale);
+	portfolio.buy("AMD", 2, 50 * scale);
+
+	assert(portfolio.get_capital() == 300 * scale);
+	assert(portfolio.get_shares("AAPL") == 5);
+	assert(portfolio.get_shares("AMD") == 2);
+
+	// TEST 4: Holdings valuation
+	assert(portfolio.get_holdings_value({{"AAPL", 120 * scale}, {"AMD", 60 * scale}}) ==
+		   720 * scale);
+
+	// TEST 5: Partial valuation
+	assert(portfolio.get_holdings_value({{"AAPL", 120 * scale}}) == 600 * scale);
+
+	// TEST 6: Selling securities
+	portfolio.sell("AAPL", 2, 120 * scale);
+
+	assert(portfolio.get_shares("AAPL") == 3);
+	assert(portfolio.get_capital() == 540 * scale);
+
+	// TEST 7: Closing a position
+	portfolio.sell("AAPL", 3, 120 * scale);
+
+	assert(portfolio.get_shares("AAPL") == 0);
+	assert(portfolio.get_capital() == 900 * scale);
+
+	// TEST 8: Insufficient capital
+	try {
+		portfolio.buy("AMD", 100, 50 * scale);
+		assert(false);
+	} catch (const std::invalid_argument &) {
+	}
+
+	// TEST 9: Insufficient holdings
+	try {
+		portfolio.sell("AMD", 10, 50 * scale);
+		assert(false);
+	} catch (const std::invalid_argument &) {
+	}
+
+	// TEST 10: Selling an unowned security
+	try {
+		portfolio.sell("NVDA", 1, 100 * scale);
+		assert(false);
+	} catch (const std::invalid_argument &) {
+	}
+
+	// TEST 11: Excessive withdrawal
+	try {
+		portfolio.remove_capital(1000 * scale);
+		assert(false);
+	} catch (const std::invalid_argument &) {
+	}
+
+	// TEST 12: Failed operations must not modify state
+	assert(portfolio.get_capital() == 900 * scale);
+	assert(portfolio.get_shares("AMD") == 2);
+
+	cout << "All portfolio tests passed\n";
+}
+
 int main() {
+
+	test_portfolio();
+
 	auto replay = make_unique<MarketReplay>();
 
 	// TEST 1: Filtered checkpoint generation
